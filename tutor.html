@@ -228,5 +228,10 @@ async function shareNative(i){
   else { downloadVideo(i); alert('Sharing not supported on this browser - video downloaded, you can upload manually.'); }
 }
 </script>
-</body>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+  const SUPABASE_URL = "https://dgredcercyvnqthjvmei.supabase.co";
+  const SUPABASE_KEY = "sb_publishable_-zvCBZFfs9jYD628SHTzbA_z_1He58n";
+  const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+</script></body>
 </html>
