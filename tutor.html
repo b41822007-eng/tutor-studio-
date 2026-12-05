@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tutor Studio - Dashboard Pro</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{background:#000;font-family:sans-serif;overflow:hidden;height:100vh}
+  #contentScreen{position:absolute;top:0;left:0;width:100%;height:100%;background:#fff;display:flex;align-items:center;justify-content:center}
+  #contentScreen img, #contentScreen video{width:100%;height:100%;object-fit:contain;background:#000}
+  #presenter{position:absolute;bottom:12px;right:12px;width:32%;height:28%;border:3px solid #00ff88;border-radius:16px;overflow:hidden;z-index:10;transition:all .4s}
+  #presenter video{width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
+  #presenter .label{position:absolute;top:6px;left:8px;background:#00ff88;color:#000;font-size:11px;padding:2px 8px;border-radius:20px;font-weight:bold}
+  body.fullscreen #presenter{width:18%;height:14%;border-color:#ff3b30}
+  body.face-full #presenter{width:100%;height:100%;bottom:0;right:0;border:none;border-radius:0}
+  body.face-full #contentScreen{width:32%;height:28%;bottom:12px;right:12px;top:auto;left:auto;z-index:11;border:3px solid #fff;border-radius:16px;overflow:hidden}
+  #status{position:absolute;top:10px;left:60px;z-index:30;background:#00ff88;padding:8px 14px;border-radius:20px;font-weight:bold;font-size:13px}
+  #menuBtn{position:absolute;top:8px;left:10px;z-index:40;background:#fff;border:none;width:42px;height:42px;border-radius:50%;font-size:20px;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.3)}
+  #controls{position:absolute;bottom:12px;left:12px;z-index:30;display:flex;gap:6px;flex-wrap:wrap;max-width:70%}
+  button,select{background:#fff;border:none;padding:9px 12px;border-radius:20px;font-weight:bold;cursor:pointer;font-size:13px}
+  button.rec{background:#ff3b30;color:#fff}
+  input{display:none}
+  #drawCanvas{position:absolute;top:0;left:0;z-index:20;pointer-events:none}
+
+  /* DASHBOARD */
+  #dashboard{position:absolute;top:0;left:-320px;width:300px;height:100%;background:#fff;z-index:50;transition:left .35s;overflow-y:auto;padding:16px;box-shadow:5px 0 20px rgba(0,0,0,.3)}
+  #dashboard.open{left:0}
+  #dashboard h2{font-size:18px;margin-bottom:4px}
+  #dashboard h3{font-size:14px;margin:16px 0 8px;border-bottom:1px solid #eee;padding-bottom:4px}
+  .close{position:absolute;top:10px;right:10px;background:#eee;width:30px;height:30px;border-radius:50%}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .thumb{border-radius:10px;overflow:hidden;cursor:pointer;border:2px solid #eee;position:relative}
+  .thumb img,.thumb video{width:100%;height:80px;object-fit:cover;display:block}
+  .thumb span{font-size:11px;padding:4px;display:block}
+  .filterBtn{padding:8px;border:1px solid #ddd;border-radius:20px;font-size:12px;background:#f8f8f8}
+  .filterBtn.active{background:#000;color:#fff}
+  .libItem{background:#f8f8f8;border-radius:12px;padding:8px;margin-bottom:8px}
+  .libItem video{width:100%;border-radius:8px}
+  .shareRow{display:flex;gap:4px;margin-top:6px}
+  .shareRow button{flex:1;padding:7px 4px;font-size:11px}
+  .yt{background:#ff0000;color:#fff} .tt{background:#000;color:#fff} .ig{background:linear-gradient(45deg,#f09433,#dc2743,#bc1888);color:#fff}
+  #overlay{position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:45;display:none}
+</style>
+</head>
+<body>
+
+<button id="menuBtn" onclick="toggleDash()">☰</button>
+<div id="overlay" onclick="toggleDash()"></div>
+
+<!-- DASHBOARD -->
+<div id="dashboard">
+  <button class="close" onclick="toggleDash()">✕</button>
+  <h2>📊 Tutor Dashboard</h2>
+  <p style="font-size:12px;color:#666">Your studio, gallery & library</p>
+
+  <h3>🖼️ Gallery - Photos & Videos</h3>
+  <button onclick="document.getElementById('file').click()" style="width:100%;background:#000;color:#fff">+ Add from Gallery</button>
+  <div class="grid" id="galleryGrid" style="margin-top:8px"></div>
+
+  <h3>🎨 Filters - For Your Face & Content</h3>
+  <div style="display:flex;flex-wrap:wrap;gap:6px" id="filters">
+    <button class="filterBtn active" onclick="setFilter('none',this)">Original</button>
+    <button class="filterBtn" onclick="setFilter('beauty',this)">✨ Beauty</button>
+    <button class="filterBtn" onclick="setFilter('warm',this)">🌞 Warm</button>
+    <button class="filterBtn" onclick="setFilter('bw',this)">⚫ B&W</button>
+    <button class="filterBtn" onclick="setFilter('vivid',this)">🌈 Vivid</button>
+    <button class="filterBtn" onclick="setFilter('classroom',this)">🏫 Classroom</button>
+  </div>
+  <label style="font-size:12px;display:block;margin-top:8px">Brightness <input type="range" id="bright" min="80" max="140" value="100" oninput="applyFilters()" style="display:block;width:100%"></label>
+
+  <h3>🎬 Simulation Library</h3>
+  <select id="simSelect" style="width:100%;border:1px solid #ddd">
+    <option value="">-- Choose simulation --</option>
+    <option value="https://cdn.coverr.co/videos/coverr-pendulum-physics-1578/1080p.mp4">Physics - Pendulum</option>
+    <option value="https://cdn.coverr.co/videos/coverr-water-molecules-1582/1080p.mp4">Chemistry - Molecules</option>
+    <option value="https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4">Biology - Flower</option>
+  </select>
+  <button onclick="loadSimulation()" style="width:100%;margin-top:6px;background:#000;color:#fff">▶️ Load to Content Screen</button>
+
+  <h3>📚 My Recorded Library</h3>
+  <div id="library"></div>
+  <p id="emptyLib" style="font-size:12px;color:#999">No recordings yet. Record one and it will appear here.</p>
+</div>
+
+<div id="status">👋 SPLIT MODE</div>
+<div id="contentScreen"><div style="text-align:center;color:#333;padding:20px">📚 Upload or pick from Dashboard<br>☰ Top Left</div></div>
+<div id="presenter"><video id="cam" autoplay playsinline muted></video><div class="label">YOU • LIVE</div></div>
+<canvas id="drawCanvas"></canvas>
+
+<div id="controls">
+  <button onclick="document.getElementById('file').click()">📁 Upload</button>
+  <button onclick="nextSlide()">➡️ Next</button>
+  <button onclick="toggleMode()">🔀 Switch</button>
+  <button onclick="toggleDraw()">✏️ Draw</button>
+  <button id="recBtn" class="rec" onclick="toggleRecord()">🔴 RECORD</button>
+</div>
+<input type="file" id="file" accept="image/*,video/*" multiple>
+
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js"></script>
+<script>
+let slides=[], current=0, mode='split', lastSwitch=0, lastSlide=0, lastFace=0;
+let drawEnabled=false, penColor='red', lastX=null, lastY=null;
+let recorder=null, chunks=[], isRecording=false, audioStream=null;
+let recordCanvas=document.createElement('canvas'), recordCtx=recordCanvas.getContext('2d');
+let currentFilter='none', library=[];
+
+const video=document.getElementById('cam');
+const contentScreen=document.getElementById('contentScreen');
+const drawCanvas=document.getElementById('drawCanvas');
+const ctx=drawCanvas.getContext('2d');
+function resize(){ drawCanvas.width=innerWidth; drawCanvas.height=innerHeight; recordCanvas.width=innerWidth; recordCanvas.height=innerHeight; }
+addEventListener('resize', resize); resize();
+
+function toggleDash(){ const d=document.getElementById('dashboard'); d.classList.toggle('open'); document.getElementById('overlay').style.display=d.classList.contains('open')?'block':'none'; }
+function toggleDraw(){ drawEnabled=!drawEnabled; }
+
+// FILTERS
+function setFilter(f, el){
+  document.querySelectorAll('.filterBtn').forEach(b=>b.classList.remove('active')); el.classList.add('active');
+  currentFilter=f; applyFilters();
+}
+function applyFilters(){
+  const b=document.getElementById('bright').value;
+  let filter=`brightness(${b}%) `;
+  if(currentFilter==='beauty') filter+='contrast(1.1) saturate(1.3) blur(0.3px)';
+  if(currentFilter==='warm') filter+='sepia(0.25) saturate(1.4)';
+  if(currentFilter==='bw') filter+='grayscale(1) contrast(1.1)';
+  if(currentFilter==='vivid') filter+='saturate(1.8) contrast(1.2)';
+  if(currentFilter==='classroom') filter+='contrast(1.15) brightness(1.05)';
+  video.style.filter=filter;
+  const cImg=contentScreen.querySelector('img,video'); if(cImg) cImg.style.filter=filter;
+}
+
+// GALLERY + CONTENT
+document.getElementById('file').addEventListener('change', e=>{
+  [...e.target.files].forEach(f=>{
+    const url=URL.createObjectURL(f); const type=f.type;
+    slides.push({url, type}); addToGallery(url, type, f.name);
+  });
+  current=0; showSlide(); toggleDash();
+});
+function addToGallery(url, type, name){
+  const g=document.getElementById('galleryGrid');
+  const div=document.createElement('div'); div.className='thumb';
+  div.innerHTML= type.startsWith('video') ? `<video src="${url}" muted></video><span>🎥 ${name.slice(0,12)}</span>` : `<img src="${url}"><span>🖼️ ${name.slice(0,12)}</span>`;
+  div.onclick=()=>{ contentScreen.innerHTML= type.startsWith('video') ? `<video src="${url}" controls autoplay loop playsinline></video>` : `<img src="${url}">`; applyFilters(); toggleDash(); };
+  g.appendChild(div);
+}
+function showSlide(){ if(!slides.length) return; const s=slides[current]; contentScreen.innerHTML= s.type.startsWith('video') ? `<video src="${s.url}" controls autoplay loop playsinline></video>` : `<img src="${s.url}">`; applyFilters(); }
+function nextSlide(){ if(!slides.length) return; current=(current+1)%slides.length; showSlide(); }
+function loadSimulation(){ const url=document.getElementById('simSelect').value; if(!url) return; contentScreen.innerHTML=`<video src="${url}" controls autoplay loop playsinline></video>`; toggleDash(); }
+function toggleMode(){ if(mode==='face'){ mode='split'; document.body.classList.remove('face-full'); } else { mode=mode==='split'?'fullscreen':'split'; document.body.classList.toggle('fullscreen', mode==='fullscreen'); } }
+function toggleFace(){ if(mode==='face'){ mode='split'; document.body.classList.remove('face-full'); } else { mode='face'; document.body.classList.remove('fullscreen'); document.body.classList.add('face-full'); } }
+
+// HAND GESTURES
+const hands=new Hands({locateFile:f=>`https://cdn.jsdelivr.net/npm/@mediapipe/hands/${f}`});
+hands.setOptions({maxNumHands:1, modelComplexity:0, minDetectionConfidence:0.7, minTrackingConfidence:0.7});
+hands.onResults(r=>{
+  if(!r.multiHandLandmarks.length) return;
+  const lm=r.multiHandLandmarks[0]; const up=(t,p)=>lm[t].y<lm[p].y;
+  const i=up(8,6), m=up(12,10), ring=up(16,14), p=up(20,18); const now=Date.now();
+  if(i&&m&&!ring&&!p && now-lastSlide>1200){ lastSlide=now; nextSlide(); return; }
+  if(i&&m&&ring&&p && now-lastFace>1500){ lastFace=now; toggleFace(); return; }
+  if(i&&!m&&!ring&&!p){
+    if(drawEnabled){ const x=(1-lm[8].x)*innerWidth, y=lm[8].y*innerHeight; if(lastX!==null){ ctx.strokeStyle=penColor; ctx.lineWidth=4; ctx.lineCap='round'; ctx.beginPath(); ctx.moveTo(lastX,lastY); ctx.lineTo(x,y); ctx.stroke(); } lastX=x; lastY=y; return; }
+    if(now-lastSwitch>1200){ lastSwitch=now; toggleMode(); }
+  } else lastX=null;
+});
+new Camera(video,{onFrame:async()=>await hands.send({image:video}), width:640, height:480}).start();
+navigator.mediaDevices.getUserMedia({audio:true}).then(s=>audioStream=s).catch(()=>{});
+
+// RECORD + LIBRARY + SHARE
+async function toggleRecord(){
+  const btn=document.getElementById('recBtn');
+  if(!isRecording){
+    isRecording=true; btn.innerText='⏹️ STOP & SAVE'; document.getElementById('status').innerText='🔴 RECORDING...';
+    const stream=recordCanvas.captureStream(30);
+    if(audioStream) audioStream.getAudioTracks().forEach(t=>stream.addTrack(t));
+    recorder=new MediaRecorder(stream,{mimeType:'video/webm;codecs=vp9,opus'}); chunks=[];
+    recorder.ondataavailable=e=>chunks.push(e.data);
+    recorder.onstop=()=>{
+      const blob=new Blob(chunks,{type:'video/webm'}); const url=URL.createObjectURL(blob);
+      library.unshift({url, blob, date:new Date().toLocaleString(), name:'Lesson '+(library.length+1)});
+      renderLibrary(); toggleDash(); document.getElementById('status').innerText='✅ Saved to Library!';
+    };
+    recorder.start(); drawRecordLoop();
+  } else { isRecording=false; recorder.stop(); btn.innerText='🔴 RECORD'; }
+}
+function drawRecordLoop(){
+  if(!isRecording) return;
+  const el=contentScreen.querySelector('img,video');
+  if(el){ try{ recordCtx.drawImage(el,0,0,recordCanvas.width,recordCanvas.height); }catch(e){} }
+  recordCtx.drawImage(drawCanvas,0,0);
+  const w=recordCanvas.width*0.32, h=recordCanvas.height*0.28;
+  recordCtx.save(); recordCtx.beginPath(); recordCtx.roundRect(recordCanvas.width-w-12, recordCanvas.height-h-12, w, h, 16); recordCtx.clip();
+  recordCtx.drawImage(video, recordCanvas.width-w-12, recordCanvas.height-h-12, w, h); recordCtx.restore();
+  requestAnimationFrame(drawRecordLoop);
+}
+function renderLibrary(){
+  document.getElementById('emptyLib').style.display='none';
+  const lib=document.getElementById('library'); lib.innerHTML='';
+  library.forEach((item, idx)=>{
+    const d=document.createElement('div'); d.className='libItem';
+    d.innerHTML=`<video src="${item.url}" controls></video><b>${item.name}</b><div style="font-size:11px;color:#666">${item.date}</div>
+    <div class="shareRow">
+      <button onclick="downloadVideo(${idx})">⬇️ Save</button>
+      <button class="yt" onclick="shareTo('youtube',${idx})">▶️ YouTube</button>
+      <button class="tt" onclick="shareTo('tiktok',${idx})">🎵 TikTok</button>
+      <button class="ig" onclick="shareTo('instagram',${idx})">📸 Instagram</button>
+    </div>
+    <button onclick="shareNative(${idx})" style="width:100%;margin-top:6px;background:#eee">🔗 Share Anywhere</button>`;
+    lib.appendChild(d);
+  });
+}
+function downloadVideo(i){ const a=document.createElement('a'); a.href=library[i].url; a.download=library[i].name+'.webm'; a.click(); }
+function shareTo(platform, i){
+  const item=library[i];
+  if(platform==='youtube') window.open('https://studio.youtube.com/channel/UC/upload','_blank');
+  if(platform==='tiktok') window.open('https://www.tiktok.com/upload','_blank');
+  if(platform==='instagram') window.open('https://www.instagram.com/','_blank');
+  downloadVideo(i);
+  alert('Video downloaded! Now upload it in the '+platform+' tab that opened. Title idea: '+item.name+' - Tutor Lesson');
+}
+async function shareNative(i){
+  const file=new File([library[i].blob], library[i].name+'.webm', {type:'video/webm'});
+  if(navigator.canShare && navigator.canShare({files:[file]})){ await navigator.share({files:[file], title:library[i].name, text:'Check my lesson!'}); }
+  else { downloadVideo(i); alert('Sharing not supported on this browser - video downloaded, you can upload manually.'); }
+}
+</script>
+</body>
+</html>
