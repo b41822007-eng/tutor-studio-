@@ -8,4 +8,4 @@ Teach without touching your phone!
 - Dashboard, Filters, Gallery, Library
 - Share to YouTube, TikTok, Instagram
 
-Open tutor.html in Chrome on your phone.
+Open tutor.html in Chrome on your phone.https://b41822007-eng.github.io/tutor-studio-/tutor.html
